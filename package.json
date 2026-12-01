@@ -1,0 +1,10 @@
+{
+  "name": "outcrop-lens",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Point your camera and learn what you see with a Pollinations vision model.",
+  "scripts": {
+    "test": "node --test"
+  }
+}

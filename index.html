@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#111a17" />
+    <meta
+      name="description"
+      content="Point your camera at a rock, plant or object and get a plain-language explanation from a Pollinations vision model."
+    />
+    <title>Outcrop Lens — point, capture, learn</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%239ee6b4'/%3E%3Cpath d='M32 10 54 32 32 54 10 32Z' fill='%230d2117'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://gen.pollinations.ai" crossorigin />
+    <link rel="preconnect" href="https://enter.pollinations.ai" crossorigin />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="mark" aria-hidden="true">◈</span>
+          <div>
+            <h1>Outcrop Lens</h1>
+            <p>Point your camera. Learn what you see.</p>
+          </div>
+        </div>
+        <a
+          class="badge"
+          href="https://pollinations.ai/?ref=badge"
+          target="_blank"
+          rel="noopener"
+        >
+          <img
+            src="https://raw.githubusercontent.com/pollinations/pollinations/main/packages/ui/src/brand/badge-made-with.svg"
+            alt="Made with pollinations.ai"
+          />
+        </a>
+      </header>
+
+      <section
+        class="card connect"
+        id="connect-card"
+        aria-labelledby="connect-title"
+      >
+        <div class="connect-head">
+          <div>
+            <h2 id="connect-title">Connect your Pollen</h2>
+            <p>
+              Sign in with Pollinations. Every look is paid from your own
+              balance — this app has no key of its own.
+            </p>
+          </div>
+          <button id="connect-button" class="btn primary" type="button">
+            Connect
+          </button>
+        </div>
+        <div id="device-panel" class="device-panel" hidden>
+          <p>Open this link on any device and approve the sign-in:</p>
+          <a
+            id="device-link"
+            class="device-link"
+            href="#"
+            target="_blank"
+            rel="noopener"
+          ></a>
+          <p class="code-line">
+            Code <strong id="device-code">---- ----</strong>
+          </p>
+          <p class="hint" id="device-status" aria-live="polite">
+            Waiting for approval…
+          </p>
+          <button id="cancel-device" class="btn ghost" type="button">
+            Cancel
+          </button>
+        </div>
+        <p class="status" id="key-state" aria-live="polite">
+          Not connected yet.
+        </p>
+      </section>
+
+      <main class="grid">
+        <section class="card viewfinder" aria-labelledby="capture-title">
+          <h2 id="capture-title">
+            <span class="step">1</span> Point &amp; capture
+          </h2>
+          <div class="frame">
+            <video id="camera" autoplay playsinline muted></video>
+            <img id="still" alt="The frame you captured" hidden />
+            <div class="frame-empty" id="frame-empty">Starting the camera…</div>
+            <div class="reticle" aria-hidden="true"></div>
+          </div>
+          <div class="controls">
+            <button id="capture" class="btn primary big" type="button" disabled>
+              Capture frame
+            </button>
+            <label class="btn ghost" for="file">Use a photo</label>
+            <input id="file" type="file" accept="image/*" hidden />
+          </div>
+          <label class="field" for="note">
+            <span>Anything to ask about it? <em>optional</em></span>
+            <input
+              id="note"
+              type="text"
+              maxlength="160"
+              placeholder="e.g. is this granite?"
+              autocomplete="off"
+            />
+          </label>
+          <p class="status" id="camera-status" aria-live="polite"></p>
+        </section>
+
+        <section class="card answer-card" aria-labelledby="answer-title">
+          <h2 id="answer-title">
+            <span class="step">2</span> Get an explanation
+          </h2>
+          <p class="hint" id="answer-hint">
+            Capture a frame, then let a Pollinations vision model take a look.
+          </p>
+          <button id="explain" class="btn primary big" type="button" disabled>
+            Explain this frame
+          </button>
+          <p class="status" id="answer-status" aria-live="polite"></p>
+          <article id="result" hidden>
+            <p class="result-label">What you're seeing</p>
+            <p id="explanation" class="explanation"></p>
+            <p class="result-label">Ask next</p>
+            <ol id="questions" class="questions"></ol>
+            <button id="speak" class="btn ghost" type="button">
+              Hear it out loud
+            </button>
+          </article>
+        </section>
+      </main>
+
+      <footer>
+        <p>
+          Your frame stays on your device until you tap Explain. It goes
+          straight to the Pollinations API — no upload service, no app server,
+          no saved photos.
+        </p>
+        <p>
+          Vision by <a href="https://pollinations.ai">Pollinations</a> ·
+          <code id="model-label"></code>
+        </p>
+      </footer>
+    </div>
+    <script type="module" src="src/app.js"></script>
+  </body>
+</html>
