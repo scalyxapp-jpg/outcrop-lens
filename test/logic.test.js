@@ -2,12 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   VISION_MODEL,
+  addEntry,
   buildVisionRequest,
   cleanText,
   classifyDeviceError,
+  frameKey,
   parseDeviceCode,
   parseExplanation,
   readDeviceToken,
+  readNotebook,
   userPrompt,
 } from "../src/logic.js";
 
@@ -119,4 +122,53 @@ test("device flow helpers validate codes, errors and tokens", () => {
   assert.equal(readDeviceToken({ access_token: "sk_user" }), "sk_user");
   assert.equal(readDeviceToken({ access_token: "pk_app" }), null);
   assert.equal(readDeviceToken({}), null);
+});
+
+test("frame keys separate frames and notes deterministically", () => {
+  assert.equal(
+    frameKey("data:image/jpeg;base64,AAA"),
+    frameKey("data:image/jpeg;base64,AAA"),
+  );
+  assert.notEqual(
+    frameKey("data:image/jpeg;base64,AAA"),
+    frameKey("data:image/jpeg;base64,BBB"),
+  );
+  assert.notEqual(
+    frameKey("data:image/jpeg;base64,AAA"),
+    frameKey("data:image/jpeg;base64,AAA", "is it granite?"),
+  );
+  assert.equal(
+    frameKey("data:image/jpeg;base64,AAA", "  "),
+    frameKey("data:image/jpeg;base64,AAA"),
+  );
+});
+
+test("notebook keeps the newest twenty valid looks and replaces repeats", () => {
+  const entry = (index) => ({
+    key: `k${index}`,
+    at: index,
+    explanation: `Explanation ${index}`,
+    questions: ["How old is it?"],
+    thumb: "data:image/jpeg;base64,AAA",
+  });
+  let entries = [];
+  for (let index = 0; index < 25; index += 1)
+    entries = addEntry(entries, entry(index));
+  assert.equal(entries.length, 20);
+  assert.equal(entries[0].key, "k24");
+  assert.equal(entries.at(-1).key, "k5");
+
+  const repeated = addEntry(entries, {
+    ...entry(10),
+    explanation: "A new answer",
+  });
+  assert.equal(repeated.length, 20);
+  assert.equal(repeated[0].explanation, "A new answer");
+  assert.equal(repeated.filter((item) => item.key === "k10").length, 1);
+
+  const saved = readNotebook(JSON.stringify(entries));
+  assert.deepEqual(saved, entries);
+  assert.deepEqual(readNotebook("{broken"), []);
+  assert.deepEqual(readNotebook("{}"), []);
+  assert.equal(readNotebook(JSON.stringify([{}, null, entry(1)])).length, 1);
 });

@@ -126,6 +126,9 @@
             Explain this frame
           </button>
           <p class="status" id="answer-status" aria-live="polite"></p>
+          <button id="fresh" class="btn ghost fresh" type="button" hidden>
+            Ask the model again
+          </button>
           <article id="result" hidden>
             <p class="result-label">What you're seeing</p>
             <p id="explanation" class="explanation"></p>
@@ -135,14 +138,24 @@
               Hear it out loud
             </button>
           </article>
+          <details id="notebook" class="notebook">
+            <summary>
+              Field notebook (<span id="notebook-count">0</span>)
+            </summary>
+            <p class="hint">
+              Saved on this device. Reopening a look — or asking the same frame
+              again — spends no Pollen.
+            </p>
+            <ul id="notebook-list" class="notebook-list"></ul>
+          </details>
         </section>
       </main>
 
       <footer>
         <p>
           Your frame stays on your device until you tap Explain. It goes
-          straight to the Pollinations API — no upload service, no app server,
-          no saved photos.
+          straight to the Pollinations API — no upload service and no app
+          server. Saved notebook thumbnails stay in this browser.
         </p>
         <p>
           Vision by <a href="https://pollinations.ai">Pollinations</a> ·

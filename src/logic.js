@@ -148,3 +148,62 @@ export function readDeviceToken(body) {
   const key = body?.access_token;
   return typeof key === "string" && key.startsWith("sk_") ? key : null;
 }
+
+/* The field notebook keeps past explanations on the device. Reopening one —
+ * or asking the exact same frame again — spends no Pollen. */
+
+export const NOTEBOOK_KEY = "outcrop-lens:notebook:v1";
+const NOTEBOOK_MAX = 20;
+
+export function frameKey(dataUrl, note = "") {
+  const value = `${String(dataUrl ?? "")}\n${String(note ?? "").trim()}`;
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
+}
+
+export function normalizeEntry(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const key = typeof raw.key === "string" ? raw.key : "";
+  const explanation =
+    typeof raw.explanation === "string" ? raw.explanation.trim() : "";
+  if (!key || !explanation) return null;
+  return {
+    key,
+    at: Number.isFinite(raw.at) ? raw.at : Date.now(),
+    note: typeof raw.note === "string" ? raw.note.slice(0, 160) : "",
+    thumb:
+      typeof raw.thumb === "string" && raw.thumb.startsWith("data:image/")
+        ? raw.thumb.slice(0, 120000)
+        : "",
+    explanation: explanation.slice(0, 700),
+    questions: Array.isArray(raw.questions)
+      ? raw.questions
+          .filter((question) => typeof question === "string")
+          .slice(0, 3)
+          .map((question) => question.slice(0, 180))
+      : [],
+  };
+}
+
+export function readNotebook(raw) {
+  try {
+    const parsed = JSON.parse(raw || "[]");
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map(normalizeEntry).filter(Boolean).slice(0, NOTEBOOK_MAX);
+  } catch {
+    return [];
+  }
+}
+
+export function addEntry(entries, entry) {
+  const clean = normalizeEntry(entry);
+  if (!clean) return entries;
+  return [clean, ...entries.filter((item) => item.key !== clean.key)].slice(
+    0,
+    NOTEBOOK_MAX,
+  );
+}

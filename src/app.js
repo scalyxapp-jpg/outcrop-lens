@@ -4,7 +4,14 @@ import {
   pollDeviceToken,
   requestDeviceCode,
 } from "./api.js";
-import { VISION_MODEL, parseExplanation } from "./logic.js";
+import {
+  NOTEBOOK_KEY,
+  VISION_MODEL,
+  addEntry,
+  frameKey,
+  parseExplanation,
+  readNotebook,
+} from "./logic.js";
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -32,6 +39,10 @@ const ui = {
   questions: $("questions"),
   speak: $("speak"),
   modelLabel: $("model-label"),
+  fresh: $("fresh"),
+  notebook: $("notebook"),
+  notebookCount: $("notebook-count"),
+  notebookList: $("notebook-list"),
 };
 
 const params = new URLSearchParams(location.search);
@@ -39,12 +50,22 @@ const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
 const devKey = isLocal ? params.get("key") : null;
 const demo = isLocal && params.get("demo") === "1";
 
+function loadNotebook() {
+  try {
+    return readNotebook(localStorage.getItem(NOTEBOOK_KEY));
+  } catch {
+    return [];
+  }
+}
+
 const state = {
   key: devKey || null,
   dataUrl: null,
   device: null,
   pollTimer: null,
   busy: false,
+  forceFresh: false,
+  entries: loadNotebook(),
 };
 
 ui.modelLabel.textContent = VISION_MODEL;
@@ -147,6 +168,8 @@ function showStill(dataUrl) {
   ui.result.hidden = true;
   ui.explain.textContent = "Explain this frame";
   ui.explain.disabled = !state.key && !demo;
+  ui.fresh.hidden = true;
+  state.forceFresh = false;
   setStatus(ui.answerStatus, "");
   if (!state.key && !demo) {
     setStatus(
@@ -186,8 +209,90 @@ function renderResult(explanation, questions) {
   ui.result.hidden = false;
 }
 
+function saveNotebook() {
+  try {
+    localStorage.setItem(NOTEBOOK_KEY, JSON.stringify(state.entries));
+  } catch {
+    /* Storage can be full or blocked; the answers stay in memory. */
+  }
+}
+
+function renderNotebook() {
+  ui.notebookCount.textContent = String(state.entries.length);
+  ui.notebookList.replaceChildren();
+  for (const entry of state.entries) {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "notebook-entry";
+    if (entry.thumb) {
+      const thumb = document.createElement("img");
+      thumb.src = entry.thumb;
+      thumb.alt = "";
+      button.append(thumb);
+    }
+    const text = document.createElement("span");
+    const preview = document.createElement("strong");
+    preview.textContent =
+      entry.explanation.length > 82
+        ? `${entry.explanation.slice(0, 82)}…`
+        : entry.explanation;
+    const when = document.createElement("small");
+    when.textContent = new Date(entry.at).toLocaleString();
+    text.append(preview, when);
+    button.append(text);
+    button.addEventListener("click", () => {
+      renderResult(entry.explanation, entry.questions);
+      setStatus(ui.answerStatus, "From your notebook — no Pollen spent.", {
+        good: true,
+      });
+      ui.fresh.hidden = false;
+    });
+    item.append(button);
+    ui.notebookList.append(item);
+  }
+}
+
+/** A small thumbnail keeps a saved look recognisable without a photo album. */
+function makeThumb(dataUrl) {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const scale = Math.min(1, 160 / image.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        canvas
+          .getContext("2d")
+          .drawImage(image, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.6));
+      } catch {
+        resolve("");
+      }
+    };
+    image.onerror = () => resolve("");
+    image.src = dataUrl;
+  });
+}
+
 async function explain() {
   if (!state.dataUrl || state.busy) return;
+  const note = ui.note.value.trim();
+  const key = frameKey(state.dataUrl, note);
+  const cached =
+    !demo && !state.forceFresh
+      ? state.entries.find((entry) => entry.key === key)
+      : null;
+  if (cached) {
+    renderResult(cached.explanation, cached.questions);
+    setStatus(ui.answerStatus, "From your notebook — no Pollen spent.", {
+      good: true,
+    });
+    ui.fresh.hidden = false;
+    state.forceFresh = false;
+    return;
+  }
   if (!state.key && !demo) {
     setStatus(ui.answerStatus, "Connect with Pollinations first.", {
       error: true,
@@ -203,12 +308,26 @@ async function explain() {
       : await explainImage({
           key: state.key,
           dataUrl: state.dataUrl,
-          note: ui.note.value,
+          note,
         });
     const answer = parseExplanation(raw);
     if (!answer.explanation)
       throw new Error("The answer was empty. Please try again.");
     renderResult(answer.explanation, answer.questions);
+    if (!demo) {
+      const thumb = await makeThumb(state.dataUrl);
+      state.entries = addEntry(state.entries, {
+        key,
+        at: Date.now(),
+        note,
+        thumb,
+        explanation: answer.explanation,
+        questions: answer.questions,
+      });
+      saveNotebook();
+      renderNotebook();
+      ui.fresh.hidden = false;
+    }
     setStatus(
       ui.answerStatus,
       demo
@@ -226,6 +345,7 @@ async function explain() {
     );
   } finally {
     state.busy = false;
+    state.forceFresh = false;
     ui.explain.disabled = false;
   }
 }
@@ -419,6 +539,10 @@ ui.connectButton.addEventListener("click", () => void startConnect());
 ui.cancelDevice.addEventListener("click", cancelConnect);
 ui.capture.addEventListener("click", captureFrame);
 ui.explain.addEventListener("click", () => void explain());
+ui.fresh.addEventListener("click", () => {
+  state.forceFresh = true;
+  void explain();
+});
 ui.speak.addEventListener("click", toggleSpeech);
 ui.note.addEventListener("keydown", (event) => {
   if (event.key === "Enter") {
@@ -441,6 +565,8 @@ ui.file.addEventListener("change", () => {
       }),
     );
 });
+
+renderNotebook();
 
 if (demo) {
   initDemo();
